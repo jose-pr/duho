@@ -43,22 +43,22 @@ jobs:
           # means a probe failed (a hung shell, a missing extra) and not that
           # the leg is merely missing a tool.
           # Ubuntu full matrix over every supported version
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.9"
             max-skips: 32
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.10"
             max-skips: 28
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.11"
             max-skips: 28
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.12"
             max-skips: 25
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.13"
             max-skips: 20
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.14"
             max-skips: 18
           # Windows/macOS matrix edges (oldest + newest supported)
@@ -116,7 +116,7 @@ jobs:
     # feature extra, on the oldest supported Python: a range whose floor no
     # longer works is caught here, not by a user.
     name: Test at the declared dependency floors
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -155,7 +155,7 @@ jobs:
     # black is standard on this project; --check makes CI fail
     # on unformatted code instead of relying on a developer running it locally.
     name: Formatting check (black)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -173,7 +173,7 @@ jobs:
     # completion tests actually run (zsh/fish installed), so completion.py
     # coverage is real rather than skipped.
     name: Coverage gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -196,7 +196,7 @@ jobs:
     # Perf numbers for release notes come from here, not from a developer laptop.
     # Single fixed runner + interpreter so results stay comparable across runs.
     name: Benchmark (py${{ matrix.python-version }}, ubuntu)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -239,7 +239,7 @@ jobs:
     # same check here so a docs break is caught before a tag is cut, not
     # halfway through an irreversible release.
     name: Build documentation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:

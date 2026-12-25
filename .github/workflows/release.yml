@@ -25,7 +25,7 @@ jobs:
   build:
     name: Build distribution
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -74,7 +74,7 @@ jobs:
     # resources it must ship (py.typed, README.md, AGENTS.md) reach site-packages.
     name: Verify installed wheel (py${{ matrix.python-version }})
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ["3.9", "3.14"] # floor + latest
@@ -105,7 +105,7 @@ jobs:
   github-release:
     name: Create GitHub Release
     needs: [build, verify-wheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -168,7 +168,7 @@ jobs:
     # A pre-release tag (v1.0.0-rc.1) gets a GitHub release and no PyPI upload:
     # a PyPI version can never be reused.
     if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: pypi
       url: https://pypi.org/project/duho/
@@ -198,7 +198,7 @@ jobs:
     name: Deploy the docs for this release
     needs: github-release
     if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       actions: write
     steps:

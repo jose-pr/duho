@@ -702,7 +702,12 @@ empty when absent).
   `ConfigError` and status 2. An exception from the `_config_loader_` or from choosing the
   file that is a `CommandError` or matches the root's `_errors_` is reported like a
   command's error (hook or default line, its status, `DUHO_TRACEBACK` rule) when the parse
-  reaches it, so `--help` still works; any other loader exception propagates. A value that fails to convert for one field,
+  reaches it, so `--help` still works; any other loader exception propagates. Under `main`,
+  `app` and `run` all of these config errors are reported after logging is set up (when the
+  program's `setup_logging` is on), so a hook or a logger writes in the program's format;
+  the command is constructed first, and if that raises, the config error is reported
+  instead, without logging set up. The `_completion_command_` command ignores the config
+  file: none of them is reported for it. A value that fails to convert for one field,
   from the file or from a variable, is still an argparse usage error. `--help` and
   `--version` still work. `_config_loader_` (`Callable[[Path], dict]`)
   replaces the built-in reader, for any other format; it is not called for a skipped file.

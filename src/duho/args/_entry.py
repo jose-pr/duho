@@ -317,11 +317,17 @@ def main(
 
         parser = root_cls._parser_(_inherited_config_hint_=config is not None)
         _apply_layers(parser, root_cls, config=config, config_source=config_source)
+        parser._duho_log_setup_ = lambda parsed: _setup_instance_logging(
+            parsed, setup_logging, cls
+        )
         try:
             instance = parser.parse_args(argv)
         except SystemExit as exc:
             _mark_parser_exit(exc)
             raise
+        finally:
+            # A tool call served from this run reuses the parser.
+            parser._duho_log_setup_ = None
 
         _setup_instance_logging(instance, setup_logging, cls)
 

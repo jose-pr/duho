@@ -79,6 +79,9 @@ needs at least one other subcommand, and the name must be free (also against the
 subcommand's name): otherwise the build raises `ValueError` naming
 `_completion_command_`. `duho.main` and `duho.app` both read it; there is no keyword
 argument. The command is never an MCP tool, and `--print-completion` is unchanged.
+The script does not depend on the config file, so a file duho would report as malformed
+or refused, or a `_config_loader_` error that is a `CommandError` or in `_errors_`, does
+not stop the command.
 
 ## Without the flag
 

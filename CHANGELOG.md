@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - A `BrokenPipeError` with no errno raised by `run`'s final flush of stdout ends with
   status 1 and no output, instead of escaping.
+- `main`, `app` and `run` report a config file or `_config_loader_` error after logging is
+  set up, so a `_report_error_` hook that logs writes in the program's format. The command
+  is now constructed before the report.
+- The `_completion_command_` command prints its script when the config file is malformed
+  or refused, instead of ending with the config error.
 
 ## [0.7.9] - 2026-10-29
 

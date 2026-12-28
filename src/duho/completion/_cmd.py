@@ -15,6 +15,8 @@ class CompletionCmd(_Cmd):
 
     # Never an MCP tool: it only writes a script for a human's shell.
     _mcp_ = False
+    # The script does not depend on the config file, so a broken one is not reported.
+    _duho_ignores_config_ = True
 
     #: The class whose parser tree the script describes, set by ``duho.main``
     #: when it registers this command; ``None`` under ``duho.app``, which

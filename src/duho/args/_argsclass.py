@@ -662,7 +662,14 @@ class Args(_argparse.Namespace):
 
             # Convert untouched placeholders, report a bad one through
             # `parser.error`, and merge provenance up into the parent's.
-            _finalize_layers(parser, cls, parsed)
+            # `main`/`app` set `_duho_log_setup_`, so that a held config error
+            # is reported below, once the instance can set up logging.
+            log_setup = None
+            if not is_subcommand:
+                log_setup = getattr(parser, "_duho_log_setup_", None)
+            report_held = _finalize_layers(
+                parser, cls, parsed, defer=log_setup is not None
+            )
             _merge_layers_upward(parser)
 
             # Per-parse copy of mutable defaults, for THIS parser's actions only.
@@ -689,12 +696,17 @@ class Args(_argparse.Namespace):
             _cls: type[_Self] = parsed.__dict__.pop("#cls")
             _drop_sidecars(parsed.__dict__)
             if passthrough and not getattr(_cls, "_allow_passthrough_", True):
+                if report_held is not None:
+                    report_held()
                 parser.error(
                     f"{_command_name(_cls)}: arguments after '--' are not accepted"
                 )
             try:
                 instance = _cls(**parsed.__dict__)
             except Exception as exc:
+                # Without its config a constructor may well fail: report the cause.
+                if report_held is not None:
+                    report_held()
                 # The command's own constructor, not argparse: report it like an
                 # error raised while the command runs and end the parse with it.
                 # A tool call reports it itself, as it does an error from dispatch.
@@ -722,10 +734,13 @@ class Args(_argparse.Namespace):
                 )
             except TypeError:
                 pass
+            if report_held is not None:
+                log_setup(instance)
+                report_held()
             # Last, and only for a command line read in full: leftover arguments
             # are about to be refused by `parse_args`.
             if not unk:
-                _run_config_validator(parser, instance)
+                _run_config_validator(parser, instance, log_setup)
             return instance, unk
 
         parser.parse_known_args = parse_known_args  # type: ignore

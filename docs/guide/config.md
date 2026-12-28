@@ -474,6 +474,10 @@ When the root has a `_report_error_`, the one-line error for a malformed or unre
 file is given to it, as a `duho.exceptions.ConfigError` with status 2, instead of being
 printed.
 
+`main`, `app` and `run` report all of these after logging is set up, so a hook that logs
+writes in your program's format. The [completion command](completion.md#as-a-subcommand)
+does not read its answer from the file, so none of them is reported for it.
+
 ## Where did this value come from?
 
 `duho.value_sources(parsed)` reports which layer won for each field of a parsed

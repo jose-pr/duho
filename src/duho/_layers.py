@@ -212,6 +212,29 @@ def _end_held_config_exception(parser, cls, held: Exception) -> _ty.NoReturn:
     raise held
 
 
+def _report_held_config(parser: _argparse.ArgumentParser, cls) -> None:
+    """End the parse with the config error held on `parser`, if there is one."""
+    held = getattr(parser, "_duho_config_exc_", None)
+    if held is not None:
+        _end_held_config_exception(parser, cls, held)
+    config_error = getattr(parser, "_duho_config_error_", None)
+    if config_error:
+        _config_file_error(parser, config_error)
+
+
+def _held_config_report(
+    parser: _argparse.ArgumentParser, cls, command: object
+) -> _ty.Optional[_ty.Callable[[], None]]:
+    """The call that reports the config error held on `parser`; ``None`` when there
+    is none, or when the selected `command` ignores the config layer."""
+    held = getattr(parser, "_duho_config_exc_", None) is not None
+    if not held and not getattr(parser, "_duho_config_error_", None):
+        return None
+    if getattr(command, "_duho_ignores_config_", False):
+        return None
+    return lambda: _report_held_config(parser, cls)
+
+
 def _resolve_config_or_error(
     parser: _argparse.ArgumentParser,
     cls,
@@ -219,13 +242,12 @@ def _resolve_config_or_error(
     source: str | None = None,
 ) -> dict:
     """:func:`_resolve_config_dict`, with an unreadable or malformed config
-    held on the parser for :func:`_finalize_layers` to report (one line, exit
-    2), so ``--help`` and ``--version`` work whatever the file holds.
+    held on the parser for :func:`_report_held_config` (one line, exit 2), so
+    ``--help`` and ``--version`` work whatever the file holds.
 
     An exception from the class's own ``_config_loader_`` (or from choosing the
     file) that is a ``CommandError`` or matches the root's ``_errors_`` is held
-    too, for :func:`_finalize_layers` to report like a command's error; any other
-    propagates unchanged.
+    too, to be reported like a command's error; any other propagates unchanged.
     """
     parser._duho_config_error_ = None  # type: ignore[attr-defined]
     parser._duho_config_exc_ = None  # type: ignore[attr-defined]
@@ -372,15 +394,20 @@ def _enforce_config_validate(
         _logging.getLogger("duho.config").warning("%s", message)
 
 
-def _run_config_validator(parser: _argparse.ArgumentParser, instance: object) -> None:
+def _run_config_validator(
+    parser: _argparse.ArgumentParser,
+    instance: object,
+    log_setup: _ty.Optional[_ty.Callable[[object], None]] = None,
+) -> None:
     """Call the root's ``_config_validate_`` function, armed on `parser` by
     :func:`_enforce_config_validate`, with the instance this parse built.
 
-    A ``ValueError`` with a message is a one-line error naming the file; raised
-    outside the ``except`` so the original is not chained onto ``SystemExit``.
+    A ``ValueError`` with a message is a one-line error naming the file, reported
+    after `log_setup`; raised outside the ``except`` so the original is not
+    chained onto ``SystemExit``. Skipped for a command that ignores config.
     """
     pending = getattr(parser, "_duho_config_validator_", None)
-    if pending is None:
+    if pending is None or getattr(instance, "_duho_ignores_config_", False):
         return
     policy, config, paths, where = pending
     from .runtime._arity import accepts_positional  # lazy: runtime imports this module
@@ -394,6 +421,8 @@ def _run_config_validator(parser: _argparse.ArgumentParser, instance: object) ->
         text = str(exc)
         if not text:
             raise
+    if log_setup is not None:
+        log_setup(instance)
     _config_file_error(parser, where + text)
 
 
@@ -521,9 +550,9 @@ def _layered_failure_message(builder, exc: Exception, kind: str, cls) -> str:
     return f"{what}: {_layered_error_detail(builder, exc)}"
 
 
-def _convert_layered_or_error(parser, builder, raw, kind: str, cls):
+def _convert_layered_or_error(parser, builder, raw, kind: str, cls, before_error=None):
     """Convert one layered value, reporting any failure through
-    ``parser.error``.
+    ``parser.error``; `before_error` is called first and may end the parse itself.
 
     Catches ``Exception``: a field's own ``type=`` factory is caller code and
     can raise anything (``argparse.ArgumentTypeError`` is not a
@@ -535,6 +564,8 @@ def _convert_layered_or_error(parser, builder, raw, kind: str, cls):
         return builder.convert_layered(raw, source=kind)
     except Exception as exc:
         message = _layered_failure_message(builder, exc, kind, cls)
+    if before_error is not None:
+        before_error()
     parser.error(message)
     raise AssertionError("parser.error returned")  # pragma: no cover
 
@@ -658,23 +689,26 @@ def _stage_layers(parser: _argparse.ArgumentParser, cls) -> None:
     parser._duho_prior_group_state_ = prior_groups  # type: ignore[attr-defined]
 
 
-def _finalize_layers(parser: _argparse.ArgumentParser, cls, parsed) -> None:
+def _finalize_layers(
+    parser: _argparse.ArgumentParser, cls, parsed, *, defer: bool = False
+) -> _ty.Optional[_ty.Callable[[], None]]:
     """Convert whichever placeholders `_stage_layers` installed are still
     untouched on `parsed`, drop one whose ``conflicts=`` sibling was given a
     value on the CLI instead (part 2), and report a bad value the same
     way argparse reports a bad CLI one -- ``parser.error(...)`` (usage text +
     exit 2), never a raw traceback -- for THIS parser only, i.e. only
     once the user's invocation actually reached it.
+
+    A held config-file error is reported first; with `defer`, the call that
+    reports it is returned instead, for the caller to make.
     """
-    held = getattr(parser, "_duho_config_exc_", None)
-    if held is not None:
-        _end_held_config_exception(parser, cls, held)
-    config_error = getattr(parser, "_duho_config_error_", None)
-    if config_error:
-        _config_file_error(parser, config_error)
+    command = vars(parsed).get("#cls", cls)
+    report = _held_config_report(parser, cls, command)
+    if report is not None and not defer:
+        report()
     placeholders: dict[str, object] = getattr(parser, "_duho_placeholders_", None) or {}
     if not placeholders:
-        return
+        return report
     builders_by_name = getattr(parser, "_duho_builders_", None) or {
         b.name: b for b in cls._getargs_()
     }
@@ -719,7 +753,7 @@ def _finalize_layers(parser: _argparse.ArgumentParser, cls, parsed) -> None:
             value = placeholder.raw
         else:
             value = _convert_layered_or_error(
-                parser, builder, placeholder.raw, placeholder.kind, cls
+                parser, builder, placeholder.raw, placeholder.kind, cls, report
             )
         setattr(parsed, name, value)
         merged[name] = value
@@ -727,6 +761,7 @@ def _finalize_layers(parser: _argparse.ArgumentParser, cls, parsed) -> None:
     # `.update`, never reassign: a child's `_finalize_layers` already merged
     # into this dict via `_merge_layers_upward` (children finish first).
     parser._duho_merged_defaults_.update(merged)  # type: ignore[attr-defined]
+    return report
 
 
 def _merge_layers_upward(parser: _argparse.ArgumentParser) -> None:

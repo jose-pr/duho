@@ -45,6 +45,21 @@ def _run_app(
     Covers the real ``parse_args``, the required-global re-check, ``_env_``,
     logging setup, the deferred notices, and running the selected command.
     """
+
+    def attach_env(parsed: object) -> None:
+        # The app-wide `Env` is reachable as `self._env_` (never a user field);
+        # `None` when no env was passed.
+        try:
+            parsed._env_ = env  # type: ignore[attr-defined]
+        except (AttributeError, TypeError):  # pragma: no cover - namespaces allow it
+            pass
+
+    def log_setup(parsed: object) -> None:
+        attach_env(parsed)
+        _setup_instance_logging(parsed, setup_logging, root_cls)
+
+    # For a config error held on the parser, reported during `parse_args`.
+    parser._duho_log_setup_ = log_setup  # type: ignore[attr-defined]
     try:
         instance = parser.parse_args(argv)
 
@@ -64,15 +79,11 @@ def _run_app(
     except SystemExit as exc:
         _mark_parser_exit(exc)
         raise
+    finally:
+        # A tool call served from this run reuses the parser.
+        parser._duho_log_setup_ = None  # type: ignore[attr-defined]
 
-    # The app-wide `Env` is reachable as `self._env_` (never a user field);
-    # `None` when no env was passed.
-    try:
-        instance._env_ = env  # type: ignore[attr-defined]
-    except (AttributeError, TypeError):  # pragma: no cover - namespaces allow it
-        pass
-
-    _setup_instance_logging(instance, setup_logging, root_cls)
+    log_setup(instance)
 
     # Flushed here because an earlier INFO would be lost: no handler exists yet and
     # `logging.lastResort` prints only WARNING and above. The CMDS_PATH override is

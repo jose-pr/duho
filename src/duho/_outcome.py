@@ -125,7 +125,9 @@ def _flush_stdout() -> _ty.Optional[BrokenPipeError]:
     try:
         _sys.stdout.flush()
     except OSError as exc:
-        if exc.errno not in (_errno.EPIPE, _errno.EINVAL):
+        # A `BrokenPipeError` may carry no errno, as `_stdout_closed` also allows.
+        closed = exc.errno in (_errno.EPIPE, _errno.EINVAL)
+        if not (closed or isinstance(exc, BrokenPipeError)):
             raise
         _silence_stdout()
         return _as_broken_pipe(exc)

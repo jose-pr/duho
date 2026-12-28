@@ -233,6 +233,27 @@ def test_a_stdout_that_fails_only_on_the_final_flush_is_status_one(
     gc.collect()
 
 
+@pytest.mark.parametrize("entry", ["run", "exit"])
+def test_a_broken_pipe_without_an_errno_on_the_final_flush_is_status_one(
+    entry, capsys, monkeypatch
+):
+    class NoErrno(io.StringIO):
+        def flush(self):
+            raise BrokenPipeError()
+
+    monkeypatch.setattr(sys, "stdout", NoErrno())
+    if entry == "exit":
+        with pytest.raises(SystemExit) as caught:
+            duho.run(Bare, ["quiet"])
+        status = caught.value.code
+    else:
+        status = duho.run(Bare, ["quiet"], exit=False)
+    monkeypatch.undo()
+    assert status == 1
+    assert capsys.readouterr().err == ""
+    gc.collect()
+
+
 def test_a_flush_that_fails_for_another_reason_propagates(monkeypatch):
     monkeypatch.setattr(sys, "stdout", _FlushOnly(errno.EIO))
     with pytest.raises(OSError):

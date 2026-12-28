@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A `BrokenPipeError` with no errno raised by `run`'s final flush of stdout ends with
+  status 1 and no output, instead of escaping.
+
 ## [0.7.9] - 2026-10-29
 
 ### Added

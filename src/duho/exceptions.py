@@ -42,7 +42,15 @@ class ConfigError(ValueError):
     ``str(exc)`` is the message. It never holds a value of the document; it
     may name a key, a section, or a YAML alias or tag, cut to a bounded length.
     ``path``, ``lineno`` and ``colno`` locate the problem when known.
+
+    ``kind`` says why duho refused the config file it was reading for a program:
+    ``"read"`` (no backend for its name, or the backend's library is missing),
+    ``"format"`` (not a valid document with a table at the top) or ``"validate"``
+    (``_config_validate_`` refused it). It is ``None`` for any other error,
+    one from a ``_config_loader_`` or from ``duho.config`` called directly included.
     """
+
+    kind: _ty.Optional[str] = None
 
     def __init__(
         self,
@@ -50,8 +58,12 @@ class ConfigError(ValueError):
         path: _ty.Optional[str] = None,
         lineno: _ty.Optional[int] = None,
         colno: _ty.Optional[int] = None,
+        *,
+        kind: _ty.Optional[str] = None,
     ) -> None:
         super().__init__(message)
+        if kind is not None:
+            self.kind = kind
         self.message = message
         self.path = path
         self.lineno = lineno
@@ -73,6 +85,8 @@ class ConfigDependencyError(ConfigError):
         message: str = "",
         extra: _ty.Optional[str] = None,
         path: _ty.Optional[str] = None,
+        *,
+        kind: _ty.Optional[str] = None,
     ) -> None:
-        super().__init__(message, path)
+        super().__init__(message, path, kind=kind)
         self.extra = extra

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `duho.exceptions.ConfigError.kind` (also a keyword of the constructor): why duho
+  refused a config file, `"read"`, `"format"` or `"validate"`; `None` for any other
+  error, one a `_config_loader_` raised included.
+
 ### Fixed
 
 - A `BrokenPipeError` with no errno raised by `run`'s final flush of stdout ends with

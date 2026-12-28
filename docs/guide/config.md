@@ -472,7 +472,17 @@ twice, a `ConfigBackend` subclass is the better home.
 
 When the root has a `_report_error_`, the one-line error for a malformed or unreadable
 file is given to it, as a `duho.exceptions.ConfigError` with status 2, instead of being
-printed.
+printed. Its `kind` says why: `"read"` (no backend for the file's name, or the backend's
+library is missing), `"format"` (not a valid document with a table at the top) or
+`"validate"` (`_config_validate_` refused it). `kind` is `None` on every other
+`ConfigError`, one your loader raised included, so a hook can tell the two apart:
+
+```python
+def report(message, code, error):
+    if isinstance(error, duho.exceptions.ConfigError) and error.kind == "format":
+        message += " (fix the file, or name another with --config)"
+    log.error(message)
+```
 
 `main`, `app` and `run` report all of these after logging is set up, so a hook that logs
 writes in your program's format. The [completion command](completion.md#as-a-subcommand)

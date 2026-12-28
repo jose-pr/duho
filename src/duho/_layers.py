@@ -169,7 +169,17 @@ def _resolve_config_dict(
     return _read_config(cls, config)[0]
 
 
-def _config_file_error(parser: _argparse.ArgumentParser, message: str) -> _ty.NoReturn:
+def _config_error_kind(exc: ValueError) -> str:
+    """The ``ConfigError.kind`` of an error raised while duho read a config file."""
+    from .exceptions import ConfigDependencyError, UnsupportedFormatError
+
+    unread = (ConfigDependencyError, UnsupportedFormatError)
+    return "read" if isinstance(exc, unread) else "format"
+
+
+def _config_file_error(
+    parser: _argparse.ArgumentParser, message: str, kind: str
+) -> _ty.NoReturn:
     """End with ``PROG: error: MESSAGE`` and status 2, without the usage lines.
 
     A parser whose ``error`` was replaced (the silent advisory prepass) is
@@ -185,7 +195,7 @@ def _config_file_error(parser: _argparse.ArgumentParser, message: str) -> _ty.No
         from ._outcome import _call_report
         from .exceptions import ConfigError
 
-        error = ConfigError(message)
+        error = ConfigError(message, kind=kind)
         if _compat._RUNNING_MODE.get() == "mcp":
             raise error
         _call_report(report, message, 2, error, None)
@@ -219,7 +229,7 @@ def _report_held_config(parser: _argparse.ArgumentParser, cls) -> None:
         _end_held_config_exception(parser, cls, held)
     config_error = getattr(parser, "_duho_config_error_", None)
     if config_error:
-        _config_file_error(parser, config_error)
+        _config_file_error(parser, config_error, parser._duho_config_error_kind_)
 
 
 def _held_config_report(
@@ -267,6 +277,7 @@ def _resolve_config_or_error(
             exc, "_duho_from_loader_", False
         ):
             parser._duho_config_error_ = str(exc)  # type: ignore[attr-defined]
+            parser._duho_config_error_kind_ = _config_error_kind(exc)  # type: ignore[attr-defined]
             return {}
         if _error_status(exc, cls) is None:
             raise
@@ -390,6 +401,7 @@ def _enforce_config_validate(
     message = where + _unknown_keys_text(paths)
     if policy == "strict":
         parser._duho_config_error_ = message  # type: ignore[attr-defined]
+        parser._duho_config_error_kind_ = "validate"  # type: ignore[attr-defined]
     else:
         _logging.getLogger("duho.config").warning("%s", message)
 
@@ -423,7 +435,7 @@ def _run_config_validator(
             raise
     if log_setup is not None:
         log_setup(instance)
-    _config_file_error(parser, where + text)
+    _config_file_error(parser, where + text, "validate")
 
 
 class _LayeredDefault:

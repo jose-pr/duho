@@ -208,7 +208,7 @@ set it. A "root" attribute is read on the class `main`/`app` was called with; a
 | `_examples_` | `Sequence[str \| tuple[str, str]] \| None` | `None` | root, command | examples in the agent-help document (a command's own, else a synthesized line) |
 | `_exit_codes_` | `Mapping[int, str] \| None` | `None` | root | exit-code table merged over the default 0/1/2 |
 | `_errors_` | `Mapping[type, int] \| None` | `None` | root | exception type → exit status for exceptions a command lets escape; matched by `isinstance` in the mapping's order, first match wins; `main`/`app` (and an MCP tool call) catch them like a `CommandError`; `None` catches nothing |
-| `_report_error_` | `Callable[..., object] \| None` | `None` | root | a function that reports a caught `CommandError` or `_errors_` exception in place of the default `<prog>: error: <message>` line: `f(message, code)`, `f(message, code, error)` when it can take three positional arguments, or `f(message, code, error, command)` when it can take four (`command` is the dispatched instance, `None` for an error raised while the command was built); also called for an empty message; the status is unchanged; also called for an exception from the config loader or from choosing the config file that is a `CommandError` or an `_errors_` match, and for duho's own one-line config file error as `duho.exceptions.ConfigError` with status 2 (`command` `None`; in an MCP tool call the `ConfigError` is raised for the tool call to report); read by `main`/`app`/`run` and by an MCP tool call (there its stderr and log output become the error text, the bare message when it writes none); under `DUHO_TRACEBACK` a root with a hook is called as without the variable and prints any traceback itself (`duho.logging.traceback_enabled()`), a root without one re-raises |
+| `_report_error_` | `Callable[..., object] \| None` | `None` | root | a function that reports a caught `CommandError` or `_errors_` exception in place of the default `<prog>: error: <message>` line: `f(message, code)`, `f(message, code, error)` when it can take three positional arguments, or `f(message, code, error, command)` when it can take four (`command` is the dispatched instance, `None` for an error raised while the command was built); a hook taking 2, 3 or 4 positional arguments works alike; also called for an empty message; the status is unchanged; also called for an exception from the config loader or from choosing the config file that is a `CommandError` or an `_errors_` match, and for duho's own one-line config file error as `duho.exceptions.ConfigError` with status 2 and its `kind` set (`command` `None`; in an MCP tool call the `ConfigError` is raised for the tool call to report); read by `main`/`app`/`run` and by an MCP tool call (there its stderr and log output become the error text, the bare message when it writes none); under `DUHO_TRACEBACK` a root with a hook is called as without the variable and prints any traceback itself (`duho.logging.traceback_enabled()`), a root without one re-raises |
 | `_traceback_env_` | `str \| None` | `None` | root | the environment variable that switches tracebacks on for this program in place of `DUHO_TRACEBACK` (same truthy values): while `main`/`app`/`run` or an MCP tool call run the root, duho and `duho.logging.traceback_enabled()` read it, so a hook sees the program's own switch; `DUHO_TRACEBACK` alone then does nothing; outside such a run `DUHO_TRACEBACK` again |
 | `_env_prefix_` | `str \| Callable[[type], str] \| None` | `None` | command | every field of the class without an explicit `Meta(env=)` reads the variable `PREFIX + FIELD_NAME.upper()`, exactly as `Meta(env=...)` would (same layering, conversion and `(from env X)` help note); a function is called with the command class and returns the prefix (`None` from it: none), so each command can have its own; inherited by subclasses, a subclass's own value wins; a field a duho class declares (`-v`, `--config`, `--format`, ...) never gets a name; any other value is a `TypeError` at build |
 | `_utf8_stdio_` | `bool` | `True` | root | `main`/`app` call `utf8_stdio()` first |
@@ -843,13 +843,18 @@ merging, interpolation or templating.
   `TypeError`. A root class sets `_config_backends_` to the same thing for the config
   files it reads.
 - **Errors**, all `ValueError` subclasses defined in `duho.exceptions` and importable from
-  `duho.config`: `ConfigError(message, path=None, lineno=None, colno=None)` (attributes of
-  the same names; a read failure reads `duho: invalid NAME in config file PATH: DETAIL`,
+  `duho.config`: `ConfigError(message, path=None, lineno=None, colno=None, *, kind=None)`
+  (attributes of the same names. `kind` says why duho refused a config file it was reading
+  for a program, on the `ConfigError` given to `_report_error_` or raised in a tool call:
+  `"read"` (no backend for its name, or the backend's library is missing), `"format"`
+  (not a valid document with a table at the top), `"validate"` (`_config_validate_`
+  refused it), and `None` for any other error, one a `_config_loader_` raised or one from
+  `duho.config` called directly included. A read failure reads `duho: invalid NAME in config file PATH: DETAIL`,
   where DETAIL holds the parser's problem and position. It never holds a VALUE from the
   document. It may hold a NAME from it, cut to 120 characters with whitespace collapsed:
   a key or a section (INI, TOML), or a YAML alias, anchor or tag),
   `UnsupportedFormatError` (no backend matches) and
-  `ConfigDependencyError(message, extra=None, path=None)` (the library is not installed;
+  `ConfigDependencyError(message, extra=None, path=None, *, kind=None)` (the library is not installed;
   `.extra` names the extra).
 - **Built in:**
 
@@ -1321,7 +1326,7 @@ manipulating a parser tree directly:
   unsupported MCP transport, a `duho.expand` range format with braces or one a member
   rejects, a different `add_logging_level` number for a registered name, and a
   `generate_launchers` argument with unsafe characters.
-- **`duho.exceptions.ConfigError`** (`ValueError`, with `path`, `lineno`, `colno`),
+- **`duho.exceptions.ConfigError`** (`ValueError`, with `path`, `lineno`, `colno`, `kind`),
   **`UnsupportedFormatError`** and **`ConfigDependencyError`** (both `ConfigError`; the
   latter has `.extra`) — see "Config backends". Under `main`/`parse`/`app` a config file's
   failure is a one-line error, exit `2`, never one of these.

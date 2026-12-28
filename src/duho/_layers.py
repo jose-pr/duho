@@ -124,7 +124,8 @@ def _read_config(
 ) -> tuple[dict, _pathlib.Path | None, str | None]:
     """:func:`_resolve_config_dict` for `cls`, plus the expanded path of the file
     actually read and where it came from (both ``None`` when there was no file to
-    read). An empty `config`
+    read), except that an absent class ``_config_`` gives its path with the origin
+    ``"missing"``. An empty `config`
     string is "no file": nothing is read and no loader runs. `source` says where
     an explicit `config` came from (``"argument"`` when ``None``); a path taken
     from ``_config_`` is ``"default"``."""
@@ -139,7 +140,7 @@ def _read_config(
     backends = getattr(cls, "_config_backends_", None)
     if not explicit and not p.exists():
         _LOGGER.debug("duho: class config %s not found; skipping config layer", p)
-        return {}, None, None
+        return {}, p, "missing"
     origin = (source or "argument") if explicit else "default"
     raw = _load_config(p, loader, backends, origin)
     if raw is None:
@@ -263,10 +264,14 @@ def _resolve_config_or_error(
     parser._duho_config_exc_ = None  # type: ignore[attr-defined]
     parser._duho_config_path_ = None  # type: ignore[attr-defined]
     parser._duho_config_source_ = None  # type: ignore[attr-defined]
+    parser._duho_config_missing_ = None  # type: ignore[attr-defined]
     try:
         raw, path, origin = _read_config(cls, config, source)
-        parser._duho_config_path_ = path  # type: ignore[attr-defined]
-        parser._duho_config_source_ = origin  # type: ignore[attr-defined]
+        if origin == "missing":
+            parser._duho_config_missing_ = path  # type: ignore[attr-defined]
+        else:
+            parser._duho_config_path_ = path  # type: ignore[attr-defined]
+            parser._duho_config_source_ = origin  # type: ignore[attr-defined]
         return raw
     except Exception as exc:
         from ._outcome import _error_status
@@ -1018,6 +1023,27 @@ def config_source(parsed: object) -> _ty.Optional[ConfigSource]:
         path = getattr(parser, "_duho_config_path_", None)
         if path is not None:
             return ConfigSource(path, parser._duho_config_source_)
+        parser = getattr(parser, "_duho_parent_parser_", None)
+    return None
+
+
+def config_missing(parsed: object) -> _ty.Optional[_pathlib.Path]:
+    """The default ``_config_`` path looked for and not found for a parsed
+    (sub)command instance, ``~`` expanded, or ``None``.
+
+    ``None`` when a file was read, when none was looked for (no ``_config_``, an
+    empty path) and for an instance that was not produced by a parse.
+    """
+    from .args._argsclass import _duho_instance_last_parser_  # lazy: circular
+
+    # A file read by this parser or a parent wins over an absent default.
+    if config_source(parsed) is not None:
+        return None
+    parser = _duho_instance_last_parser_.get(id(parsed))
+    while parser is not None:
+        missing = getattr(parser, "_duho_config_missing_", None)
+        if missing is not None:
+            return missing
         parser = getattr(parser, "_duho_parent_parser_", None)
     return None
 

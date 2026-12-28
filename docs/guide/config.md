@@ -518,3 +518,14 @@ source = duho.config_source(self)
 (`_config_env_`) or `"default"` (`_config_`), the vocabulary a two-argument
 `_config_loader_` receives. It is `None` for an empty path, a default file that does
 not exist, and an instance built directly rather than parsed.
+
+To tell a default file that does not exist from one nobody wanted,
+`duho.config_missing(parsed)` returns the `_config_` path that was looked for and not
+found, and `None` otherwise:
+
+```python
+if duho.config_source(self) is None:
+    missing = duho.config_missing(self)
+    if missing is not None:
+        log.info("No config file found (searched: %s)", missing)
+```

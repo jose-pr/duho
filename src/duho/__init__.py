@@ -35,6 +35,7 @@ from .args import (
     subcommand,
     UpdateAction,
     ConfigSource,
+    config_missing,
     config_source,
     value_sources,
 )
@@ -187,6 +188,7 @@ __all__ = [
     "UpdateAction",
     "ConfigSource",
     "config_source",
+    "config_missing",
     "value_sources",
     "add_logging_level",
     "DefaultFormatter",

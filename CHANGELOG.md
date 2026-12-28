@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `duho.exceptions.ConfigError.kind` (also a keyword of the constructor): why duho
   refused a config file, `"read"`, `"format"` or `"validate"`; `None` for any other
   error, one a `_config_loader_` raised included.
+- `duho.config_missing(parsed)`: the default `_config_` path that was looked for and not
+  found, or `None`. `duho.config_source` is unchanged.
 
 ### Fixed
 

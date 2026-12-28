@@ -19,7 +19,7 @@ Named after the sacred Taíno ceremonial stool—a symbol of power and authority
 - **Logging**: Integrated colored logging with configurable verbosity levels
 - **Subcommands**: Easily compose multi-command CLI applications
 - **Extensible**: Customize argument behavior with protocols and builders
-- **Layered defaults**: Environment variables and JSON, TOML, YAML or INI config files sit under the command line, with a ready-made `--config`/`-c` flag (`ConfigArgs`), and `duho.value_sources` and `duho.config_source` report which layer supplied each value and which file was read
+- **Layered defaults**: Environment variables and JSON, TOML, YAML or INI config files sit under the command line, with a ready-made `--config`/`-c` flag (`ConfigArgs`), and `duho.value_sources` and `duho.config_source` report which layer supplied each value and which file was read (`duho.config_missing` names a default file that was not there)
 - **Shell completion**: Static bash, zsh, fish and PowerShell completion scripts, generated from the same declarations
 - **Agent help**: A machine-readable `--help` document, and the same classes served as MCP tools
 - **Discovery**: Commands from loose files, packages or installed entry points, plus ordered step directories (RunPath)

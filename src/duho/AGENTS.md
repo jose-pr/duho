@@ -791,6 +791,12 @@ empty when absent).
   `"default"`, as for a loader). `None` when no file was read (none named, an empty
   value, an absent default file, no `_config_`) and for an instance that no parse
   produced. **`ConfigSource`** is that tuple.
+- **`config_missing(parsed) -> Path | None`** — the default `_config_` path duho looked
+  for and did not find, `~` expanded, for a parsed command instance (root or
+  subcommand), so a program can say where it searched. `None` when a file was read, when
+  none was wanted (no `_config_`, an empty value) and for an instance that no parse
+  produced. A path named by `config=`, `--config` or `_config_env_` that is missing is an
+  error, never reported here.
 - A bad env or config value is reported the SAME way a bad CLI value is — argparse
   usage text on stderr plus `SystemExit(2)` — for a normal `main`/`parse`/`parse_globals`
   class-command build. A module command's own declaratively-bound fields under `app()`

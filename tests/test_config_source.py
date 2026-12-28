@@ -125,3 +125,64 @@ def test_an_older_instance_keeps_its_own_file(tmp_path):
 def test_exported():
     assert "config_source" in duho.__all__ and "ConfigSource" in duho.__all__
     assert isinstance(duho.config_source(Leaf()), type(None))
+
+
+@pytest.mark.parametrize("how", HOWS)
+def test_an_absent_default_file_is_named_as_missing(tmp_path, how):
+    path = tmp_path / "missing.json"
+    cls = _make(_config_=str(path))
+    seen = []
+    leaf = type(
+        "Leaf",
+        (Cmd,),
+        {
+            "_parsername_": "leaf",
+            "__call__": lambda self: seen.append(duho.config_missing(self)) or 0,
+        },
+    )
+    cls._subcommands_ = [leaf]
+    if how == "main":
+        assert duho.main(cls, ["leaf"], setup_logging=False) == 0
+    else:
+        assert duho.app(cls, commands=[], argv=["leaf"], setup_logging=False) == 0
+    assert seen == [path]
+    parsed = duho.parse(cls, ["leaf"])
+    assert duho.config_missing(parsed) == path and duho.config_source(parsed) is None
+
+
+def test_the_missing_default_is_expanded(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    parsed = duho.parse(_make(_config_="~/nothing.json"), ["leaf"])
+    assert duho.config_missing(parsed) == tmp_path / "nothing.json"
+
+
+def test_nothing_is_missing_when_a_file_was_read_or_none_was_wanted(
+    tmp_path, monkeypatch
+):
+    absent = str(tmp_path / "missing.json")
+    found = _file(tmp_path)
+
+    def missing(cls, argv, **kwargs):
+        return duho.config_missing(duho.parse(cls, argv + ["leaf"], **kwargs))
+
+    assert missing(_make(), []) is None
+    assert missing(_make(_config_=str(found)), []) is None
+    assert missing(_make(_config_=absent), ["--config", str(found)]) is None
+    assert missing(_make(_config_=absent), [], config=found) is None
+    assert missing(_make(_config_=absent), ["--config", ""]) is None
+    assert missing(_make(_config_=absent), [], config="") is None
+    monkeypatch.setenv(VAR, "")
+    assert missing(_make(_config_=absent, _config_env_=VAR), []) is None
+    assert duho.config_missing(_make(_config_=absent)()) is None
+    assert duho.config_missing(object()) is None
+
+
+def test_each_instance_keeps_its_own_missing_path(tmp_path):
+    cls = _make(_config_=str(tmp_path / "later.json"))
+    before = duho.parse(cls, ["leaf"])
+    _file(tmp_path, "later.json")
+    after = duho.parse(cls, ["leaf"])
+    assert duho.config_missing(before) == tmp_path / "later.json"
+    assert duho.config_missing(after) is None
+    assert "config_missing" in duho.__all__

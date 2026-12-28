@@ -677,10 +677,9 @@ class Args(_argparse.Namespace):
                 parser, args, namespace
             )
 
-            # Convert untouched placeholders, report a bad one through
-            # `parser.error`, and merge provenance up into the parent's.
-            # `main`/`app` set `_duho_log_setup_`, so that a held config error
-            # is reported below, once the instance can set up logging.
+            # Convert untouched placeholders and merge provenance up. With
+            # `_duho_log_setup_` (`main`/`app`) a held config error is reported
+            # below instead, once the instance can set up logging.
             log_setup = None
             if not is_subcommand:
                 log_setup = getattr(parser, "_duho_log_setup_", None)

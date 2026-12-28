@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   error, one a `_config_loader_` raised included.
 - `duho.config_missing(parsed)`: the default `_config_` path that was looked for and not
   found, or `None`. `duho.config_source` is unchanged.
+- `_env_prefix_own_fields_ = True` beside `_env_prefix_` limits that prefix to the fields
+  declared in the same class body, for a mixin that must not name every field of its
+  subclasses. Without it nothing changes.
 
 ### Fixed
 

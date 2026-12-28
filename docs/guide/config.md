@@ -60,6 +60,33 @@ The prefix can be a function of the command class, so each command has its own
 Subclasses inherit it. The fields the presets add (`-v`, `--config`, `--format`, ...)
 never get a name.
 
+A mixin shared by several commands usually wants the prefix for its own fields only, not
+for everything a command that uses it declares. Set `_env_prefix_own_fields_ = True`
+beside the prefix:
+
+```python
+class Connection(duho.Args):
+    _env_prefix_ = "PVE_"
+    _env_prefix_own_fields_ = True
+
+    host: str = "localhost"   # PVE_HOST
+    token: str = ""           # PVE_TOKEN
+
+class Backup(Connection, duho.Cmd):
+    target: str = "local"     # no variable
+
+class Report(Connection, duho.Cmd):
+    _env_prefix_ = "REPORT_"
+
+    out: str = "-"            # REPORT_OUT
+```
+
+A command that redeclares `host` still reads `PVE_HOST`. A prefix from an unrelated base
+covers every field the limited mixins do not declare, whichever order the bases are
+listed in. In `Report` above, though, the prefix is set by a subclass of `Connection`, so
+it replaces the mixin's and `host` reads `REPORT_HOST`, as a subclass's own
+`_env_prefix_` always wins.
+
 ## Config files
 
 Set `_config_` on the class, or pass `config=` to `duho.parse` / `duho.main`

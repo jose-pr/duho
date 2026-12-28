@@ -20,6 +20,8 @@ PREFIXED = (
     "APP_FORMAT",
     "OWN_VAR",
     "COMPUTED_PORT",
+    "PVE_HOST",
+    "PVE_TARGET",
 )
 
 
@@ -203,3 +205,172 @@ def test_known_attribute_is_not_warned(caplog):
     with caplog.at_level(logging.WARNING, logger="duho.args"):
         Plain._parser_()
     assert "_env_prefix_" not in caplog.text
+
+
+class Connection(duho.Args):
+    _env_prefix_ = "PVE_"
+    _env_prefix_own_fields_ = True
+    host: str = "h"
+    "The host"
+    ("--host",)
+    token: Annotated[str, Meta(env="OWN_VAR")] = "t"
+    ("--token",)
+
+
+class Backup(Connection, Cmd):
+    target: str = "local"
+    "The target"
+    ("--target",)
+
+    def __call__(self):
+        return 0
+
+
+class Report(Connection, Cmd):
+    _env_prefix_ = "REPORT_"
+    out: str = "-"
+    ("--out",)
+
+
+class Other(duho.Args):
+    _env_prefix_ = "APP_"
+    name: str = "n"
+    ("--name",)
+
+
+def _envs(cls):
+    return {b.name: b.env for b in cls._getargs_()}
+
+
+def test_a_limited_prefix_names_only_the_declaring_classes_fields():
+    assert _envs(Backup) == {"host": "PVE_HOST", "token": "OWN_VAR", "target": None}
+    assert _envs(Connection) == {"host": "PVE_HOST", "token": "OWN_VAR"}
+
+
+def test_a_redeclared_field_keeps_the_name():
+    class Redeclared(Backup):
+        host: str = "other"
+        ("--host",)
+        token: str = "plain"
+        ("--token",)
+
+    assert _envs(Redeclared)["host"] == "PVE_HOST"
+    # The redeclaration drops the explicit name, as without a limit.
+    assert _envs(Redeclared)["token"] == "PVE_TOKEN"
+
+
+@pytest.mark.parametrize("first", ["limited", "general"])
+def test_two_mixins_with_one_limited(first):
+    bases = (Connection, Other) if first == "limited" else (Other, Connection)
+
+    class Both(*bases, Cmd):
+        extra: int = 0
+        ("--extra",)
+
+    assert _envs(Both) == {
+        "host": "PVE_HOST",
+        "token": "OWN_VAR",
+        "name": "APP_NAME",
+        "extra": "APP_EXTRA",
+    }
+
+
+def test_two_limited_mixins():
+    class Second(duho.Args):
+        _env_prefix_ = "APP_"
+        _env_prefix_own_fields_ = True
+        name: str = "n"
+        ("--name",)
+
+    class Both(Connection, Second, Cmd):
+        extra: int = 0
+        ("--extra",)
+
+    assert _envs(Both)["host"] == "PVE_HOST"
+    assert _envs(Both)["name"] == "APP_NAME"
+    assert _envs(Both)["extra"] is None
+
+
+def test_a_subclass_with_its_own_prefix_still_wins():
+    assert _envs(Report) == {
+        "host": "REPORT_HOST",
+        "token": "OWN_VAR",
+        "out": "REPORT_OUT",
+    }
+
+    class Off(Connection, Cmd):
+        _env_prefix_ = None
+
+    assert _envs(Off) == {"host": None, "token": "OWN_VAR"}
+
+
+def test_a_limited_prefix_leaves_an_inherited_one_in_place():
+    class Base(Cmd):
+        _env_prefix_ = "APP_"
+        port: int = 1
+        ("--port",)
+
+    class Narrow(Base):
+        _env_prefix_ = "PVE_"
+        _env_prefix_own_fields_ = True
+        host: str = "h"
+        ("--host",)
+
+    assert _envs(Narrow) == {"port": "APP_PORT", "host": "PVE_HOST"}
+
+
+def test_a_limited_function_gets_the_command_class_and_its_type_is_checked():
+    class Computed_(duho.Args):
+        _env_prefix_ = staticmethod(lambda cls: cls.__name__.upper() + "_")
+        _env_prefix_own_fields_ = True
+        port: int = 1
+        ("--port",)
+
+    class Leaf(Computed_, Cmd):
+        pass
+
+    assert _envs(Leaf) == {"port": "LEAF_PORT"}
+
+    class Bad(duho.Args):
+        _env_prefix_ = 3
+        _env_prefix_own_fields_ = True
+        port: int = 1
+        ("--port",)
+
+    with pytest.raises(TypeError, match="_env_prefix_"):
+        Bad._getargs_()
+
+
+def test_a_false_flag_changes_nothing():
+    class Wide(Connection, Cmd):
+        _env_prefix_ = "PVE_"
+        _env_prefix_own_fields_ = False
+        target: str = "local"
+        ("--target",)
+
+    assert _envs(Wide)["target"] == "PVE_TARGET"
+
+
+def test_values_help_and_agent_help_show_only_the_limited_names(monkeypatch, capsys):
+    monkeypatch.setenv("PVE_HOST", "box")
+    monkeypatch.setenv("PVE_TARGET", "no")
+    parsed = duho.parse(Backup, [])
+    assert (parsed.host, parsed.target) == ("box", "local")
+
+    class Shown_(Backup):
+        _help_formatter_ = duho.DefaultsFormatter
+
+    with pytest.raises(SystemExit):
+        duho.main(Shown_, ["--help"])
+    out = capsys.readouterr().out
+    assert "(from env PVE_HOST)" in out and "PVE_TARGET" not in out
+
+    duho.print_agent_help(Backup)
+    fields = capsys.readouterr().out
+    assert "PVE_HOST" in fields and "PVE_TARGET" not in fields
+
+
+def test_the_flag_is_a_known_attribute(caplog):
+    with caplog.at_level(logging.WARNING, logger="duho.args"):
+        Backup._parser_()
+    assert "_env_prefix_own_fields_" not in caplog.text

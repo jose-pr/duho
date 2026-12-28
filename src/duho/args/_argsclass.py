@@ -116,19 +116,36 @@ def _apply_env_prefix(cls: type, builders: "list[ArgumentBuilder]") -> None:
 
     The prefix is ``cls._env_prefix_``: a string, or a function of ``cls``; ``None``
     applies none. A field a duho class declares (the presets) keeps no env name.
+
+    A class whose own body also sets ``_env_prefix_own_fields_`` gives its prefix to
+    the fields that body declares, and is passed over for every other field. Such a
+    field takes another class's prefix only from a subclass of the limited one.
     """
-    prefix = getattr(cls, "_env_prefix_", None)
-    if callable(prefix):
-        prefix = prefix(cls)
-    if prefix is None:
-        return
-    if not isinstance(prefix, str):
-        raise TypeError(
-            f"{cls.__qualname__}._env_prefix_ must be a str, a function of the "
-            f"class returning one, or None, got {prefix!r}"
-        )
+    setters = [k for k in cls.__mro__ if "_env_prefix_" in vars(k)]
+    limited = [k for k in setters if vars(k).get("_env_prefix_own_fields_")]
+    general = next((k for k in setters if k not in limited), None)
+    prefixes: "dict[type | None, str | None]" = {None: None}
+    for klass in ([general] if general else []) + limited:
+        prefix = getattr(klass, "_env_prefix_")
+        if callable(prefix):
+            prefix = prefix(cls)
+        if prefix is not None and not isinstance(prefix, str):
+            raise TypeError(
+                f"{cls.__qualname__}._env_prefix_ must be a str, a function of the "
+                f"class returning one, or None, got {prefix!r}"
+            )
+        prefixes[klass] = prefix
     for built in builders:
-        if built.env is None and not _declared_by_duho(cls, built.name):
+        if built.env is not None or _declared_by_duho(cls, built.name):
+            continue
+        owner = general
+        for klass in limited:
+            if built.name in _introspect._own_annotations(klass):
+                if general is None or not issubclass(general, klass):
+                    owner = klass
+                break
+        prefix = prefixes[owner]
+        if prefix is not None:
             built.env = prefix + built.name.upper()
 
 

@@ -10,6 +10,38 @@ user-facing; this file is the durable record.
 
 ---
 
+## [0.7.10] — 2026-12-29
+
+A program can say why its config file was refused, and in its own log format.
+
+- `ConfigError.kind` says whether a config file was refused on reading it, on its format or
+  on validation. `duho.config_missing(parsed)` is the default `_config_` path that was
+  looked for and not found.
+- A config file or `_config_loader_` error is reported after logging is set up, so a
+  `_report_error_` hook that logs writes in the program's format.
+- `_env_prefix_own_fields_ = True` limits `_env_prefix_` to the fields declared in the same
+  class body, for a mixin that must not name every field of its subclasses.
+- `_completion_command_` prints its script when the config file is malformed. With it or
+  `_mcp_command_`, a `ConfigArgs` root that sets `_config_field_ = None` works.
+- A `BrokenPipeError` with no errno from the final flush of stdout ends with status 1 and
+  no traceback.
+
+### Upgrade notes
+
+- The command is constructed before a config error is reported: a constructor with side
+  effects now runs in that case too.
+
+### Performance
+
+No performance claim is made.
+
+### Validation
+
+- Test suite, no failures: Windows Python 3.9 (3594 passed, 49 skipped) and Linux (WSL) Python 3.14 (3617
+  passed, 27 skipped).
+
+---
+
 ## [0.7.9] — 2026-10-29
 
 Tools that are not commands, served by the same MCP server.

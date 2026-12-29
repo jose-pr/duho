@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-29
+
 ### Added
 
 - `duho.exceptions.ConfigError.kind` (also a keyword of the constructor): why duho
@@ -2340,7 +2342,8 @@ Initial release.
   logging) and `config` (TOML on Python 3.9/3.10, where `tomllib` isn't stdlib).
 - Supports Python 3.9 through 3.13.
 
-[Unreleased]: https://github.com/jose-pr/duho/compare/v0.7.9...HEAD
+[Unreleased]: https://github.com/jose-pr/duho/compare/v0.7.10...HEAD
+[0.7.10]: https://github.com/jose-pr/duho/compare/v0.7.9...v0.7.10
 [0.7.9]: https://github.com/jose-pr/duho/compare/v0.7.8...v0.7.9
 [0.7.8]: https://github.com/jose-pr/duho/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/jose-pr/duho/compare/v0.7.6...v0.7.7

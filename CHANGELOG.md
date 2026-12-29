@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `main`, `app` and `run` report a config file or `_config_loader_` error after logging is
   set up, so a `_report_error_` hook that logs writes in the program's format. The command
   is now constructed before the report.
+- A subclass of a `ConfigArgs` class that sets `_config_field_ = None` is accepted, as that
+  class is. `_completion_command_` and `_mcp_command_` make one, so a root with either
+  ended with a `TypeError`.
 - The `_completion_command_` command prints its script when the config file is malformed
   or refused, instead of ending with the config error.
 

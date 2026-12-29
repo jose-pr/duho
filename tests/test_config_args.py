@@ -131,6 +131,30 @@ def test_a_class_may_turn_the_field_off():
     assert Off._config_field_ is None
 
 
+def test_a_subclass_keeps_the_field_off():
+    class Off(ConfigArgs, Cli):
+        _config_field_ = None
+
+    class Sub(Off):
+        pass
+
+    assert Sub._config_field_ is None
+
+
+@pytest.mark.parametrize("attribute", ["_completion_command_", "_mcp_command_"])
+def test_a_root_with_the_field_off_takes_a_built_in_command(attribute, capsys):
+    class Off(ConfigArgs, Cli):
+        _parsername_ = "off"
+        _config_field_ = None
+        _subcommands_ = [Leaf]
+
+    setattr(Off, attribute, "extra")
+    with pytest.raises(SystemExit) as info:
+        duho.main(Off, ["extra", "--help"])
+    assert info.value.code == 0
+    assert "off extra" in capsys.readouterr().out
+
+
 def test_the_preset_alone_names_the_field():
     class Plain(ConfigArgs):
         pass

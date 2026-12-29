@@ -242,8 +242,10 @@ class ConfigArgs(Args):
 
     def __init_subclass__(cls, **kwargs: _ty.Any) -> None:
         super().__init_subclass__(**kwargs)
-        # A class that sets `_config_field_ = None` itself turned the flag off.
-        if cls._config_field_ is None and "_config_field_" not in vars(cls):
+        # A ConfigArgs class that sets `_config_field_ = None` turned the flag off,
+        # for its subclasses too; None from any other base is the wrong order.
+        owner = next(base for base in cls.__mro__ if "_config_field_" in vars(base))
+        if cls._config_field_ is None and not issubclass(owner, ConfigArgs):
             raise TypeError(
                 f"{cls.__qualname__}: ConfigArgs must come before Cli in the base "
                 "classes, or Cli's _config_field_ = None hides the --config field"
